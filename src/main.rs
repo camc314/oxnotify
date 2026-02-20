@@ -8,7 +8,7 @@ mod output;
 
 use clap::Parser;
 use cli::{Cli, Commands};
-use commands::{capabilities, info, send};
+use commands::{capabilities, dialog, info, send};
 use error::CliError;
 use output::{CommandOutput, OutputConfig};
 
@@ -34,6 +34,7 @@ fn run() -> i32 {
 
     let result: Result<CommandOutput, CliError> = match cli.command {
         Commands::Send(args) => send::run_send(&args).map(CommandOutput::Send),
+        Commands::Dialog(args) => dialog::run_dialog(&args).map(CommandOutput::Dialog),
         Commands::Capabilities => Ok(CommandOutput::Capabilities(capabilities::get_capabilities())),
         Commands::Info => Ok(CommandOutput::Info(info::get_info())),
         Commands::Validate(args) => send::run_validate(&args).map(CommandOutput::Validate),

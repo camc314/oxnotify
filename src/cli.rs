@@ -22,6 +22,9 @@ pub enum Commands {
     /// Send a notification.
     Send(SendArgs),
 
+    /// Show a blocking native macOS dialog.
+    Dialog(DialogArgs),
+
     /// Show platform and feature support matrix.
     Capabilities,
 
@@ -36,6 +39,7 @@ impl Commands {
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Send(_) => "send",
+            Self::Dialog(_) => "dialog",
             Self::Capabilities => "capabilities",
             Self::Info => "info",
             Self::Validate(_) => "validate",
@@ -84,6 +88,33 @@ pub struct SendArgs {
     /// Notification urgency (unsupported on macOS).
     #[arg(long)]
     pub urgency: Option<UrgencyArg>,
+}
+
+#[derive(Debug, Clone, Args)]
+pub struct DialogArgs {
+    /// Dialog title.
+    #[arg(long, default_value = "oxnotify")]
+    pub title: String,
+
+    /// Dialog message text.
+    #[arg(long)]
+    pub message: String,
+
+    /// Primary button label.
+    #[arg(long, default_value = "OK")]
+    pub primary_button: String,
+
+    /// Secondary button label.
+    #[arg(long)]
+    pub secondary_button: Option<String>,
+
+    /// Icon file path.
+    #[arg(long)]
+    pub icon: Option<String>,
+
+    /// Auto-dismiss timeout in seconds.
+    #[arg(long)]
+    pub timeout: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]

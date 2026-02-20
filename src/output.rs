@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use crate::commands::capabilities::Capabilities;
+use crate::commands::dialog::DialogResult;
 use crate::commands::info::Info;
 use crate::commands::send::{SendResult, ValidateResult};
 use crate::error::CliError;
@@ -14,6 +15,7 @@ pub struct OutputConfig {
 #[derive(Debug, Clone)]
 pub enum CommandOutput {
     Send(SendResult),
+    Dialog(DialogResult),
     Capabilities(Capabilities),
     Info(Info),
     Validate(ValidateResult),
@@ -33,6 +35,15 @@ pub fn print_success(output: &CommandOutput, config: &OutputConfig) -> Result<()
                     "icon": send.icon,
                     "subtitle": send.subtitle,
                     "sound": send.sound,
+                }
+            }),
+            CommandOutput::Dialog(dialog) => json!({
+                "ok": true,
+                "command": "dialog",
+                "platform": "macos",
+                "dialog": {
+                    "status": "selected",
+                    "button": dialog.button,
                 }
             }),
             CommandOutput::Capabilities(capabilities) => json!({
@@ -68,7 +79,7 @@ pub fn print_success(output: &CommandOutput, config: &OutputConfig) -> Result<()
         return Ok(());
     }
 
-    if config.quiet {
+    if config.quiet && !matches!(output, CommandOutput::Dialog(_)) {
         return Ok(());
     }
 
@@ -86,6 +97,9 @@ pub fn print_success(output: &CommandOutput, config: &OutputConfig) -> Result<()
                     .map(|value| format!(", sound=\"{value}\""))
                     .unwrap_or_default()
             );
+        }
+        CommandOutput::Dialog(dialog) => {
+            println!("Dialog result: button=\"{}\"", dialog.button);
         }
         CommandOutput::Capabilities(capabilities) => {
             println!("Platform: macOS");
@@ -113,14 +127,32 @@ pub fn print_success(output: &CommandOutput, config: &OutputConfig) -> Result<()
 
 pub fn print_error(command: &str, err: &CliError, config: &OutputConfig) -> Result<(), CliError> {
     if config.json {
-        let payload = json!({
+        let mut payload = json!({
             "ok": false,
             "command": command,
             "code": err.exit_code(),
             "error": err.to_string(),
             "hint": err.hint(),
         });
+
+        if let Some(reason) = err.cancel_reason() {
+            payload["dialog"] = json!({
+                "status": "cancelled",
+                "reason": reason,
+            });
+        }
+
         eprintln!("{}", serde_json::to_string_pretty(&payload)?);
+    } else if command == "dialog" {
+        if let Some(reason) = err.cancel_reason() {
+            eprintln!("Dialog cancelled: reason=\"{reason}\"");
+            return Ok(());
+        }
+
+        eprintln!("Error: {err}");
+        if let Some(hint) = err.hint() {
+            eprintln!("Hint: {hint}");
+        }
     } else {
         eprintln!("Error: {err}");
         if let Some(hint) = err.hint() {
